@@ -408,7 +408,8 @@ const bodyW=()=>torso.getWorldPosition(new V3()).add(new V3(0,1.2*scaleC,.8*scal
 // ---------- 音效 ----------
 let AC=null,master=null,nb=null;
 function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=G.muted?0:.7;master.connect(AC.destination);
-  nb=AC.createBuffer(1,AC.sampleRate*.8,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})}
+  nb=AC.createBuffer(1,AC.sampleRate*.8,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch(e){AC=null}}if(AC&&AC.state!=='running')return AC.resume().catch(()=>{})}
+function audioReady(play){const ready=audio();if(G.muted||!AC)return;Promise.resolve(ready).then(()=>{if(AC.state==='running')play()}).catch(()=>{})}
 function env(g,t,a,d,v){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.001,t+a+d)}
 function noise(t,dur,f,to,vol,type='lowpass'){const s=AC.createBufferSource();s.buffer=nb;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.setValueAtTime(f,t);fl.frequency.exponentialRampToValueAtTime(to,t+dur);const g=AC.createGain();env(g,t,.002,dur,vol);s.connect(fl);fl.connect(g);g.connect(master);s.start(t);s.stop(t+dur+.05)}
 function tone(t,type,f0,f1,dur,vol){const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);const g=AC.createGain();env(g,t,.003,dur,vol);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05)}
@@ -427,9 +428,10 @@ function sfx(k,v=1){
     case'rage':tone(t,'sawtooth',110,220,.7,.5);tone(t+.05,'sawtooth',165,330,.7,.35);break;
     case'unlock':[523,659,784,1047].forEach((f,i)=>tone(t+i*.09,'triangle',f,f,.22,.35));break;
     case'tick':tone(t,'square',600+v*60,600+v*60,.04,.12);break;
+    case'start':[440,660].forEach((f,i)=>tone(t+i*.09,'triangle',f,f*1.08,.12,.32));break;
   }
 }
-$('bSnd').onclick=()=>{G.muted=!G.muted;LS.set('bb2_mute',G.muted);if(master)master.gain.value=G.muted?0:.7;$('bSnd').textContent=G.muted?'🔇':'🔊'};
+$('bSnd').onclick=()=>{G.muted=!G.muted;LS.set('bb2_mute',G.muted);if(master)master.gain.value=G.muted?0:.7;$('bSnd').textContent=G.muted?'🔇':'🔊';if(!G.muted){audioReady(()=>sfx('start'));toast('🔊 音效已開啟')}};
 $('bSnd').textContent=G.muted?'🔇':'🔊';
 
 // ---------- 特效(2D 疊層) ----------
@@ -544,7 +546,7 @@ function buildWeapons(){
 buildWeapons();
 
 // ---------- 介面 ----------
-$('bGo').onclick=()=>{audio();G.name=($('inName').value||'討厭鬼').slice(0,8);LS.set('bb2_name',G.name);$('nm').textContent=G.name;$('intro').classList.remove('on');G.started=true;G.start=performance.now()};
+$('bGo').onclick=()=>{audioReady(()=>sfx('start'));G.name=($('inName').value||'討厭鬼').slice(0,8);LS.set('bb2_name',G.name);$('nm').textContent=G.name;$('intro').classList.remove('on');G.started=true;G.start=performance.now()};
 $('inName').addEventListener('keydown',e=>{if(e.key==='Enter')$('bGo').click();e.stopPropagation()});
 $('bSet').onclick=()=>{ptr.down=false;$('intro').classList.add('on');G.started=false};
 const RANKS=[[0,'小試身手'],[200,'熱身中'],[1000,'火氣下降中'],[3000,'消火一半'],[8000,'怒氣歸零'],[20000,'佛心來著']];
